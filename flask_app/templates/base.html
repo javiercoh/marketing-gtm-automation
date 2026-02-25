@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Marketing Automation{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <style>
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; }
+    .badge-created { background: #3b82f6; color: #fff; }
+    .badge-promoted { background: #eab308; color: #000; }
+    .badge-voters_extracted { background: #f97316; color: #fff; }
+    .badge-followup_sent { background: #22c55e; color: #fff; }
+    .badge-enriched { background: #14b8a6; color: #fff; }
+    .badge-completed { background: #10b981; color: #fff; }
+    .badge-failed { background: #ef4444; color: #fff; }
+    .badge-success { background: #22c55e; color: #fff; }
+    .badge-pending { background: #6b7280; color: #fff; }
+    .badge-skipped { background: #9ca3af; color: #fff; }
+    .badge-published { background: #10b981; color: #fff; }
+    nav ul { list-style: none; display: flex; gap: 1rem; padding: 0; }
+    .flash-success { color: #166534; background: #dcfce7; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
+    .flash-error { color: #991b1b; background: #fee2e2; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat-card { text-align: center; padding: 1rem; border: 1px solid var(--pico-muted-border-color); border-radius: 8px; }
+    .stat-card strong { display: block; font-size: 1.8rem; }
+  </style>
+</head>
+<body>
+  <nav class="container-fluid">
+    <ul>
+      <li><strong>Marketing Automation</strong></li>
+    </ul>
+    <ul>
+      <li><a href="/">Dashboard</a></li>
+      <li><a href="/polls">Polls</a></li>
+      <li><a href="/contacts">Contacts</a></li>
+      <li><a href="/content">Content</a></li>
+      <li><a href="/campaigns">Campaigns</a></li>
+      <li><a href="/status">Status</a></li>
+    </ul>
+  </nav>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container">
+    <small>LinkedIn Marketing Automation &mdash; MVP Dashboard</small>
+  </footer>
+</body>
+</html>

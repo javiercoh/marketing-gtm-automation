@@ -1,0 +1,1 @@
+Hi {first_name}, researching {poll_topic} and would love to connect. Running a poll on this — your {industry} expertise would be valuable!

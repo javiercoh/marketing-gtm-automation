@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}System Status{% endblock %}
+{% block content %}
+<h1>System Status</h1>
+
+<section>
+  <h2>Configuration</h2>
+  <p>Configure API keys and agent IDs in <code>local.settings.json</code> or Azure Function App Settings.</p>
+  <table>
+    <tr><td>Azure Blob Storage</td><td><span class="badge badge-success">Connected</span></td></tr>
+    <tr><td>PhantomBuster API Key</td><td>Check <code>PHANTOMBUSTER_API_KEY</code></td></tr>
+    <tr><td>Apollo API Key</td><td>Check <code>APOLLO_API_KEY</code></td></tr>
+    <tr><td>Getlate API Key</td><td>Check <code>GETLATE_API_KEY</code></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Recent Errors</h2>
+  {% if errors %}
+  <table>
+    <thead>
+      <tr><th>Time</th><th>Type</th><th>Action</th><th>Details</th></tr>
+    </thead>
+    <tbody>
+      {% for e in errors %}
+      <tr>
+        <td>{{ e.timestamp[:19] }}</td>
+        <td>{{ e.campaign_type }}</td>
+        <td>{{ e.action }}</td>
+        <td><small>{{ e.details }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No recent errors.</p>
+  {% endif %}
+</section>
+{% endblock %}

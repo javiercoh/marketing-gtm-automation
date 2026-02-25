@@ -1,0 +1,1 @@
+Thanks for voting on my {poll_topic} poll, {first_name}! I wrote a deeper analysis here: {blog_url} Would love to hear your thoughts.

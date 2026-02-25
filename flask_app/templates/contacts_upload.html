@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Upload Contacts{% endblock %}
+{% block content %}
+<h1>Upload Contacts CSV</h1>
+<p>Upload a CSV file with contact data. Must include a <code>linkedin_url</code> column. Existing contacts will be updated.</p>
+
+<form method="post" enctype="multipart/form-data">
+  <label for="file">CSV File</label>
+  <input type="file" id="file" name="file" accept=".csv" required>
+  <button type="submit">Upload & Import</button>
+</form>
+{% endblock %}

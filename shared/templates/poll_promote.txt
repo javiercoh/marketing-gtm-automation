@@ -1,0 +1,1 @@
+Hey {first_name}, I just posted a poll about {poll_topic}. Would love your perspective! {poll_url}

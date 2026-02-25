@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Content Queue{% endblock %}
+{% block content %}
+<h1>Content Queue</h1>
+<a href="/content/new" role="button">New Post</a>
+
+{% if posts %}
+<table>
+  <thead>
+    <tr><th>ID</th><th>Text</th><th>Image</th><th>Scheduled</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    {% for p in posts %}
+    <tr>
+      <td>{{ p.id }}</td>
+      <td>{{ p.text[:80] }}{% if p.text|length > 80 %}&hellip;{% endif %}</td>
+      <td>{% if p.image_url %}Yes{% else %}No{% endif %}</td>
+      <td>{{ p.scheduled_for }}</td>
+      <td><span class="badge badge-{{ p.status }}">{{ p.status }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No posts queued.</p>
+{% endif %}
+{% endblock %}

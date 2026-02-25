@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}New Post{% endblock %}
+{% block content %}
+<h1>Queue New LinkedIn Post</h1>
+
+<form method="post">
+  <label for="text">Post Text</label>
+  <textarea id="text" name="text" required rows="6" placeholder="Write your LinkedIn post here..."></textarea>
+
+  <label for="image_url">Image URL <small>(optional, must be publicly accessible)</small></label>
+  <input type="url" id="image_url" name="image_url" placeholder="https://blob.azure.com/images/chart.png">
+
+  <label for="first_comment">First Comment <small>(optional, max 1250 chars)</small></label>
+  <textarea id="first_comment" name="first_comment" rows="3" maxlength="1250" placeholder="Read more on our blog: https://..."></textarea>
+
+  <label for="scheduled_for">Schedule For</label>
+  <input type="datetime-local" id="scheduled_for" name="scheduled_for" required>
+
+  <button type="submit">Queue Post</button>
+</form>
+{% endblock %}

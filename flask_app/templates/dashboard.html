@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <strong>{{ total_contacts }}</strong>
+    <span>Total Contacts</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ contacts_with_email }}</strong>
+    <span>With Email</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ contacts_in_sequence }}</strong>
+    <span>In Sequence</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ first_connections }}</strong>
+    <span>1st Connections</span>
+  </div>
+</div>
+
+<section>
+  <h2>Active Polls</h2>
+  {% if polls %}
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Topic</th><th>Status</th><th>Posted</th></tr>
+    </thead>
+    <tbody>
+      {% for p in polls %}
+      <tr>
+        <td>{{ p.id }}</td>
+        <td>{{ p.poll_topic }}</td>
+        <td><span class="badge badge-{{ p.status }}">{{ p.status }}</span></td>
+        <td>{{ p.posted_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No polls yet. <a href="/polls/new">Create one</a>.</p>
+  {% endif %}
+</section>
+
+{% if next_post %}
+<section>
+  <h2>Next Scheduled Post</h2>
+  <p><strong>{{ next_post.id }}</strong> &mdash; scheduled for {{ next_post.scheduled_for }}</p>
+  <p>{{ next_post.text[:120] }}{% if next_post.text|length > 120 %}&hellip;{% endif %}</p>
+</section>
+{% endif %}
+
+{% if recent_logs %}
+<section>
+  <h2>Recent Activity</h2>
+  <table>
+    <thead>
+      <tr><th>Time</th><th>Type</th><th>Action</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for l in recent_logs %}
+      <tr>
+        <td>{{ l.timestamp[:19] }}</td>
+        <td>{{ l.campaign_type }}</td>
+        <td>{{ l.action }}</td>
+        <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section>
+  <h2>Manual Triggers</h2>
+  <div style="display: flex; gap: 0.5rem;">
+    <form method="post" action="/trigger/regular_post"><button type="submit" class="secondary">Run Regular Post</button></form>
+    <form method="post" action="/trigger/cold_email"><button type="submit" class="secondary">Run Cold Email</button></form>
+    <form method="post" action="/trigger/enrich"><button type="submit" class="secondary">Run Enrich</button></form>
+  </div>
+</section>
+{% endblock %}

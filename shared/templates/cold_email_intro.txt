@@ -1,0 +1,1 @@
+Hi {first_name}, I came across your work at {company} and thought you might find our latest research on {poll_topic} interesting: {blog_url}

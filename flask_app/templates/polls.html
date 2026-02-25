@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Polls{% endblock %}
+{% block content %}
+<h1>Polls</h1>
+<a href="/polls/new" role="button">New Poll</a>
+
+{% if polls %}
+<table>
+  <thead>
+    <tr>
+      <th>ID</th><th>Topic</th><th>Status</th><th>Posted</th><th>Voters</th><th>Blog URL</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in polls %}
+    <tr>
+      <td>{{ p.id }}</td>
+      <td>{{ p.poll_topic }}</td>
+      <td><span class="badge badge-{{ p.status }}">{{ p.status }}</span></td>
+      <td>{{ p.posted_date }}</td>
+      <td>{{ p.voters_count }}</td>
+      <td>{% if p.blog_url %}<a href="{{ p.blog_url }}" target="_blank">Link</a>{% endif %}</td>
+      <td>
+        {% if p.status == 'created' %}
+          <form method="post" action="/polls/{{ p.id }}/action/promote" style="display:inline;">
+            <button type="submit" class="secondary outline" style="padding:4px 8px;font-size:0.85em;">Promote</button>
+          </form>
+          <form method="post" action="/polls/{{ p.id }}/action/connect" style="display:inline;">
+            <button type="submit" class="secondary outline" style="padding:4px 8px;font-size:0.85em;">Connect</button>
+          </form>
+        {% elif p.status == 'promoted' %}
+          <form method="post" action="/polls/{{ p.id }}/action/extract" style="display:inline;">
+            <button type="submit" class="secondary outline" style="padding:4px 8px;font-size:0.85em;">Extract Voters</button>
+          </form>
+        {% elif p.status == 'voters_extracted' %}
+          <form method="post" action="/polls/{{ p.id }}/action/followup" style="display:inline;">
+            <button type="submit" class="secondary outline" style="padding:4px 8px;font-size:0.85em;">Send Follow-ups</button>
+          </form>
+        {% elif p.status == 'followup_sent' %}
+          <form method="post" action="/polls/{{ p.id }}/action/enrich" style="display:inline;">
+            <button type="submit" class="secondary outline" style="padding:4px 8px;font-size:0.85em;">Enrich & Nurture</button>
+          </form>
+        {% elif p.status == 'completed' %}
+          <em>Done</em>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No polls yet.</p>
+{% endif %}
+{% endblock %}
