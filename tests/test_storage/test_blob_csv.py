@@ -134,12 +134,12 @@ class TestUpsertContact:
         })
         store.upsert_contact({
             "linkedin_url": "https://linkedin.com/in/bob",
-            "email": "bob@example.com",
+            "corporate_email": "bob@acme.com",
         })
 
         rows = store.read_csv("contacts.csv")
         assert len(rows) == 1
-        assert rows[0]["email"] == "bob@example.com"
+        assert rows[0]["corporate_email"] == "bob@acme.com"
         assert rows[0]["first_name"] == "Bob"
         assert rows[0]["updated_at"]  # should be refreshed
 
@@ -277,3 +277,114 @@ class TestNextPollId:
         store.upsert_poll({"id": "poll_001", "poll_topic": "A"})
         store.upsert_poll({"id": "poll_005", "poll_topic": "B"})
         assert store.next_poll_id() == "poll_006"
+
+
+# ── v3 schema fields ────────────────────────────────────────────────
+
+class TestV3ContactFields:
+    def test_corporate_and_personal_email(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/alice",
+            "first_name": "Alice",
+            "corporate_email": "alice@acme.com",
+            "personal_email": "alice@gmail.com",
+            "company_domain": "acme.com",
+        })
+        rows = store.read_csv("contacts.csv")
+        assert rows[0]["corporate_email"] == "alice@acme.com"
+        assert rows[0]["personal_email"] == "alice@gmail.com"
+        assert rows[0]["company_domain"] == "acme.com"
+
+    def test_klenty_fields(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/bob",
+            "klenty_prospect_id": "kp_123",
+            "klenty_cadence_name": "cold-intro",
+            "in_email_cadence": "true",
+        })
+        rows = store.read_csv("contacts.csv")
+        assert rows[0]["klenty_prospect_id"] == "kp_123"
+        assert rows[0]["klenty_cadence_name"] == "cold-intro"
+        assert rows[0]["in_email_cadence"] == "true"
+
+    def test_enrichment_source_fields(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/c",
+            "email_enrichment_source": "phantombuster",
+            "email_enrichment_date": "2026-02-25T10:00:00+00:00",
+        })
+        rows = store.read_csv("contacts.csv")
+        assert rows[0]["email_enrichment_source"] == "phantombuster"
+
+    def test_sales_navigator_source(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/d",
+            "source": "sales_navigator",
+        })
+        rows = store.read_csv("contacts.csv")
+        assert rows[0]["source"] == "sales_navigator"
+
+
+# ── Retargeting audience export ──────────────────────────────────────
+
+class TestExportRetargetingAudience:
+    def _seed_contacts_with_personal_email(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/a",
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "personal_email": "alice@gmail.com",
+        })
+        store.upsert_contact({
+            "linkedin_url": "https://li/b",
+            "first_name": "Bob",
+            "last_name": "Jones",
+            "personal_email": "bob@yahoo.com",
+        })
+        store.upsert_contact({
+            "linkedin_url": "https://li/c",
+            "first_name": "Charlie",
+            # No personal email — should be excluded.
+        })
+
+    def test_meta_audience_format(self, store):
+        self._seed_contacts_with_personal_email(store)
+        path = store.export_retargeting_audience("meta")
+        assert path == "retargeting/meta_audience_latest.csv"
+
+        rows = store.read_csv(path)
+        assert len(rows) == 2
+        assert rows[0]["email"] == "alice@gmail.com"
+        assert rows[0]["fn"] == "Alice"
+        assert rows[0]["ln"] == "Smith"
+
+    def test_linkedin_audience_format(self, store):
+        self._seed_contacts_with_personal_email(store)
+        path = store.export_retargeting_audience("linkedin")
+
+        rows = store.read_csv(path)
+        assert len(rows) == 2
+        assert list(rows[0].keys()) == ["email"]
+        assert rows[0]["email"] == "alice@gmail.com"
+
+    def test_google_audience_format(self, store):
+        self._seed_contacts_with_personal_email(store)
+        path = store.export_retargeting_audience("google")
+
+        rows = store.read_csv(path)
+        assert len(rows) == 2
+        assert rows[0]["Email"] == "alice@gmail.com"
+        assert rows[0]["First Name"] == "Alice"
+
+    def test_unknown_platform_raises(self, store):
+        with pytest.raises(ValueError, match="Unknown platform"):
+            store.export_retargeting_audience("tiktok")
+
+    def test_no_personal_emails_produces_empty(self, store):
+        store.upsert_contact({
+            "linkedin_url": "https://li/x",
+            "first_name": "X",
+        })
+        path = store.export_retargeting_audience("meta")
+        rows = store.read_csv(path)
+        assert len(rows) == 0

@@ -34,10 +34,12 @@ logger = logging.getLogger(__name__)
 
 CONTACTS_HEADERS = [
     "id", "linkedin_url", "linkedin_name", "first_name", "last_name",
-    "email", "company", "job_title", "industry", "apollo_id",
+    "corporate_email", "personal_email", "company", "company_domain",
+    "job_title", "industry", "apollo_id", "klenty_prospect_id",
     "is_1st_connection", "connection_request_sent", "connection_request_date",
     "has_voted_poll", "last_poll_voted", "blog_link_sent",
-    "blog_link_sent_date", "in_email_sequence", "email_sequence_id",
+    "blog_link_sent_date", "in_email_cadence", "klenty_cadence_name",
+    "email_enrichment_source", "email_enrichment_date",
     "engagement_score", "source", "created_at", "updated_at",
 ]
 
@@ -357,3 +359,59 @@ class BlobCSVStore:
                 except (IndexError, ValueError):
                     pass
         return f"poll_{max_num + 1:03d}"
+
+    # ------------------------------------------------------------------
+    # Domain helpers — retargeting audience export
+    # ------------------------------------------------------------------
+
+    def export_retargeting_audience(self, platform: str) -> str:
+        """Generate a retargeting audience CSV for *platform* and upload it.
+
+        Parameters
+        ----------
+        platform:
+            One of ``"meta"``, ``"linkedin"``, or ``"google"``.
+
+        Returns
+        -------
+        The blob path of the generated file.
+        """
+        contacts = self.read_csv("contacts.csv")
+        with_personal = [c for c in contacts if c.get("personal_email")]
+
+        blob_path = f"retargeting/{platform}_audience_latest.csv"
+        buf = io.StringIO()
+
+        if platform == "meta":
+            writer = csv.DictWriter(buf, fieldnames=["email", "fn", "ln", "ct", "st", "country"])
+            writer.writeheader()
+            for c in with_personal:
+                writer.writerow({
+                    "email": c["personal_email"],
+                    "fn": c.get("first_name", ""),
+                    "ln": c.get("last_name", ""),
+                    "ct": "",
+                    "st": "",
+                    "country": "",
+                })
+        elif platform == "linkedin":
+            writer = csv.DictWriter(buf, fieldnames=["email"])
+            writer.writeheader()
+            for c in with_personal:
+                writer.writerow({"email": c["personal_email"]})
+        elif platform == "google":
+            writer = csv.DictWriter(buf, fieldnames=["Email", "First Name", "Last Name", "Country"])
+            writer.writeheader()
+            for c in with_personal:
+                writer.writerow({
+                    "Email": c["personal_email"],
+                    "First Name": c.get("first_name", ""),
+                    "Last Name": c.get("last_name", ""),
+                    "Country": "",
+                })
+        else:
+            raise ValueError(f"Unknown platform: {platform}")
+
+        self._upload_text(blob_path, buf.getvalue())
+        logger.info("Exported %d contacts for %s retargeting", len(with_personal), platform)
+        return blob_path

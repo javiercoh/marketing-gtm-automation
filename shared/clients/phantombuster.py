@@ -1,9 +1,11 @@
 """PhantomBuster API client.
 
 Wraps the PhantomBuster v2 REST API.  Handles:
-* launching phantoms (with single-slot management for free tier)
+* launching 7 phantom types (Starter plan: 5 slots, 20 h exec, 500 email credits)
+* slot management (waits for a free slot before launching)
 * polling for completion
 * downloading result CSVs from the S3 URL
+* email credit tracking
 """
 
 from __future__ import annotations
@@ -157,7 +159,74 @@ class PhantomBusterClient:
         return rows
 
     # ------------------------------------------------------------------
-    # Free-tier slot management
+    # High-level phantom launchers (v3)
+    # ------------------------------------------------------------------
+
+    def launch_profile_scraper(
+        self, linkedin_urls: list[str], enable_email_discovery: bool = True
+    ) -> str:
+        """Launch LinkedIn Profile Scraper with optional email discovery.
+
+        Uses 1 PB email credit per profile when *enable_email_discovery* is True.
+        """
+        agent_id = os.environ.get("PB_PROFILE_SCRAPER_AGENT_ID", "")
+        arguments = {
+            "spreadsheetUrl": "\n".join(linkedin_urls),
+            "emailDiscovery": enable_email_discovery,
+        }
+        return self.launch_phantom(agent_id, arguments=arguments)
+
+    def launch_sales_nav_export(
+        self, search_url: str, max_results: int = 100
+    ) -> str:
+        """Launch Sales Navigator Search Export phantom."""
+        agent_id = os.environ.get("PB_SALES_NAV_EXPORT_AGENT_ID", "")
+        arguments = {
+            "searchUrl": search_url,
+            "numberOfResultsPerLaunch": max_results,
+        }
+        return self.launch_phantom(agent_id, arguments=arguments)
+
+    def launch_connections_to_emails(self, max_per_day: int = 40) -> str:
+        """Extract personal emails from 1st connections.
+
+        40/day on basic LinkedIn, 75/day with Sales Navigator.
+        """
+        agent_id = os.environ.get("PB_CONNECTIONS_EMAILS_AGENT_ID", "")
+        arguments = {
+            "numberOfProfilesPerLaunch": max_per_day,
+        }
+        return self.launch_phantom(agent_id, arguments=arguments)
+
+    def launch_email_finder(self, contacts: list[dict]) -> str:
+        """Launch Professional Email Finder phantom.
+
+        Each entry in *contacts* should have ``firstName``, ``lastName``,
+        ``companyDomain``.  Uses 1 email credit per lookup.
+        """
+        from shared.utils.csv_handler import rows_to_csv_text
+
+        agent_id = os.environ.get("PB_EMAIL_FINDER_AGENT_ID", "")
+        csv_text = rows_to_csv_text(
+            contacts, headers=["firstName", "lastName", "companyDomain"]
+        )
+        arguments = {"spreadsheetUrl": csv_text}
+        return self.launch_phantom(agent_id, arguments=arguments)
+
+    # ------------------------------------------------------------------
+    # Email credit tracking
+    # ------------------------------------------------------------------
+
+    def get_remaining_email_credits(self) -> int:
+        """Return remaining email credits for the current billing period."""
+        data = self._request("GET", "/users/fetch")
+        email_credits = data.get("emailCredits", {})
+        remaining = email_credits.get("remaining", 0)
+        logger.info("PhantomBuster email credits remaining: %d", remaining)
+        return remaining
+
+    # ------------------------------------------------------------------
+    # Slot management
     # ------------------------------------------------------------------
 
     def _wait_for_free_slot(

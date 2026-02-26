@@ -9,12 +9,16 @@
     <span>Total Contacts</span>
   </div>
   <div class="stat-card">
-    <strong>{{ contacts_with_email }}</strong>
-    <span>With Email</span>
+    <strong>{{ contacts_with_corporate_email }}</strong>
+    <span>Corporate Email</span>
   </div>
   <div class="stat-card">
-    <strong>{{ contacts_in_sequence }}</strong>
-    <span>In Sequence</span>
+    <strong>{{ contacts_with_personal_email }}</strong>
+    <span>Personal Email</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ contacts_in_cadence }}</strong>
+    <span>In Cadence</span>
   </div>
   <div class="stat-card">
     <strong>{{ first_connections }}</strong>
@@ -76,10 +80,11 @@
 
 <section>
   <h2>Manual Triggers</h2>
-  <div style="display: flex; gap: 0.5rem;">
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
     <form method="post" action="/trigger/regular_post"><button type="submit" class="secondary">Run Regular Post</button></form>
     <form method="post" action="/trigger/cold_email"><button type="submit" class="secondary">Run Cold Email</button></form>
-    <form method="post" action="/trigger/enrich"><button type="submit" class="secondary">Run Enrich</button></form>
+    <form method="post" action="/trigger/enrichment"><button type="submit" class="secondary">Run Enrichment</button></form>
+    <form method="post" action="/trigger/retargeting"><button type="submit" class="secondary">Sync Retargeting</button></form>
   </div>
 </section>
 {% endblock %}

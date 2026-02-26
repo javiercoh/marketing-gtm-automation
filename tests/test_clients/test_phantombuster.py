@@ -179,3 +179,104 @@ class TestRetry:
         )
         with pytest.raises(PhantomBusterError):
             client.get_agent_info("bad")
+
+
+# ── v3 phantom launchers ────────────────────────────────────────────
+
+def _mock_slot_free_and_launch():
+    """Register responses for a free slot check + successful launch."""
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/agents/fetch",
+        json={"id": "agent_x", "running": False},
+        status=200,
+    )
+    responses.add(
+        responses.POST,
+        f"{BASE_URL}/agents/launch",
+        json={"containerId": "c_new"},
+        status=200,
+    )
+
+
+class TestLaunchProfileScraper:
+    @responses.activate
+    def test_launches_with_email_discovery(self, client, monkeypatch):
+        monkeypatch.setenv("PB_PROFILE_SCRAPER_AGENT_ID", "scraper_1")
+        _mock_slot_free_and_launch()
+
+        cid = client.launch_profile_scraper(
+            ["https://li/alice", "https://li/bob"],
+            enable_email_discovery=True,
+        )
+        assert cid == "c_new"
+
+        body = json.loads(responses.calls[1].request.body)
+        assert body["arguments"]["emailDiscovery"] is True
+
+    @responses.activate
+    def test_launches_without_email_discovery(self, client, monkeypatch):
+        monkeypatch.setenv("PB_PROFILE_SCRAPER_AGENT_ID", "scraper_1")
+        _mock_slot_free_and_launch()
+
+        cid = client.launch_profile_scraper(
+            ["https://li/alice"],
+            enable_email_discovery=False,
+        )
+        assert cid == "c_new"
+        body = json.loads(responses.calls[1].request.body)
+        assert body["arguments"]["emailDiscovery"] is False
+
+
+class TestLaunchSalesNavExport:
+    @responses.activate
+    def test_launches_with_search_url(self, client, monkeypatch):
+        monkeypatch.setenv("PB_SALES_NAV_EXPORT_AGENT_ID", "snav_1")
+        _mock_slot_free_and_launch()
+
+        cid = client.launch_sales_nav_export(
+            "https://linkedin.com/sales/search?query=...", max_results=200
+        )
+        assert cid == "c_new"
+        body = json.loads(responses.calls[1].request.body)
+        assert body["arguments"]["searchUrl"] == "https://linkedin.com/sales/search?query=..."
+        assert body["arguments"]["numberOfResultsPerLaunch"] == 200
+
+
+class TestLaunchConnectionsToEmails:
+    @responses.activate
+    def test_launches_with_limit(self, client, monkeypatch):
+        monkeypatch.setenv("PB_CONNECTIONS_EMAILS_AGENT_ID", "conn_1")
+        _mock_slot_free_and_launch()
+
+        cid = client.launch_connections_to_emails(max_per_day=75)
+        assert cid == "c_new"
+        body = json.loads(responses.calls[1].request.body)
+        assert body["arguments"]["numberOfProfilesPerLaunch"] == 75
+
+
+class TestLaunchEmailFinder:
+    @responses.activate
+    def test_launches_with_contacts(self, client, monkeypatch):
+        monkeypatch.setenv("PB_EMAIL_FINDER_AGENT_ID", "efinder_1")
+        _mock_slot_free_and_launch()
+
+        contacts = [
+            {"firstName": "Alice", "lastName": "Smith", "companyDomain": "acme.com"},
+            {"firstName": "Bob", "lastName": "Jones", "companyDomain": "corp.io"},
+        ]
+        cid = client.launch_email_finder(contacts)
+        assert cid == "c_new"
+
+
+class TestGetRemainingEmailCredits:
+    @responses.activate
+    def test_returns_credits(self, client):
+        responses.add(
+            responses.GET,
+            f"{BASE_URL}/users/fetch",
+            json={"emailCredits": {"remaining": 420, "total": 500}},
+            status=200,
+        )
+        remaining = client.get_remaining_email_credits()
+        assert remaining == 420

@@ -1,14 +1,15 @@
-"""Cold email nurture workflow.
+"""Cold email nurture workflow (v3 — Klenty).
 
-Adds qualifying contacts to an Apollo email sequence.
+Adds qualifying contacts to a Klenty cadence.
 Triggered weekly on Monday at 10:00 UTC.
 """
 
 from __future__ import annotations
 
 import json
+import os
 
-from shared.clients.apollo import ApolloClient
+from shared.clients.klenty import KlentyClient
 from shared.storage.blob_csv import BlobCSVStore
 from shared.utils.logger import get_logger
 
@@ -20,16 +21,18 @@ def _get_store() -> BlobCSVStore:
 
 
 async def run_cold_email() -> dict:
-    """Find contacts with email, not yet in a sequence, score >= 5, and add them."""
+    """Find contacts with corporate_email, not in a cadence, score >= 5, and push to Klenty."""
     store = _get_store()
-    apollo = ApolloClient()
+    klenty = KlentyClient()
+    cadence_name = os.environ.get("KLENTY_COLD_CADENCE_NAME", "cold-intro")
+    list_name = "cold-outreach"
 
     contacts = store.read_csv("contacts.csv")
 
     eligible = [
         c for c in contacts
-        if c.get("email")
-        and c.get("in_email_sequence") != "true"
+        if c.get("corporate_email")
+        and c.get("in_email_cadence") != "true"
         and int(c.get("engagement_score", "0")) >= 5
     ]
 
@@ -37,84 +40,47 @@ async def run_cold_email() -> dict:
         logger.info("No eligible contacts for cold email nurture")
         return {"added": 0, "reason": "no_eligible_contacts"}
 
-    # Get available sequences.
-    try:
-        sequences = apollo.get_sequences()
-    except Exception as exc:
-        logger.error("Failed to fetch Apollo sequences: %s", exc)
-        store.log_campaign_action(
-            campaign_type="cold_email",
-            action="email_sent",
-            status="failed",
-            details=f"Sequence fetch failed: {exc}",
-        )
-        return {"added": 0, "error": str(exc)}
-
-    if not sequences:
-        logger.warning("No email sequences configured in Apollo")
-        return {"added": 0, "reason": "no_sequences"}
-
-    seq_id = sequences[0]["id"]
-
-    # Collect Apollo contact IDs.  If a contact doesn't have an apollo_id,
-    # create them in Apollo first.
-    apollo_ids = []
+    # Build Klenty prospect payloads.
+    prospects = []
     for c in eligible:
-        if c.get("apollo_id"):
-            apollo_ids.append(c["apollo_id"])
-        else:
-            try:
-                result = apollo.create_contact({
-                    "first_name": c.get("first_name", ""),
-                    "last_name": c.get("last_name", ""),
-                    "email": c.get("email", ""),
-                    "organization_name": c.get("company", ""),
-                    "title": c.get("job_title", ""),
-                })
-                new_id = result.get("contact", {}).get("id", "")
-                if new_id:
-                    store.upsert_contact({
-                        "linkedin_url": c["linkedin_url"],
-                        "apollo_id": new_id,
-                    })
-                    apollo_ids.append(new_id)
-            except Exception as exc:
-                logger.error("Failed to create Apollo contact for %s: %s", c.get("linkedin_url"), exc)
+        prospects.append({
+            "Email": c["corporate_email"],
+            "FirstName": c.get("first_name", ""),
+            "LastName": c.get("last_name", ""),
+            "Company": c.get("company", ""),
+            "CompanyDomain": c.get("company_domain", ""),
+            "Title": c.get("job_title", ""),
+        })
 
-    if not apollo_ids:
-        logger.info("No Apollo contact IDs to add to sequence")
-        return {"added": 0}
-
-    # Add to sequence.
+    # Bulk import into Klenty list (auto-starts cadence if list is linked).
     try:
-        apollo.add_to_email_sequence(apollo_ids, seq_id)
+        result = klenty.import_prospects_to_list(prospects, list_name)
     except Exception as exc:
-        logger.error("Failed to add contacts to sequence: %s", exc)
+        logger.error("Klenty import failed: %s", exc)
         store.log_campaign_action(
             campaign_type="cold_email",
-            action="email_sent",
+            action="klenty_import",
             status="failed",
             details=str(exc),
         )
         return {"added": 0, "error": str(exc)}
 
-    # Update contacts.
+    added = result.get("imported", 0)
+
+    # Update contacts.csv.
     for c in eligible:
-        if c.get("apollo_id") in apollo_ids or any(
-            aid for aid in apollo_ids
-        ):
-            store.upsert_contact({
-                "linkedin_url": c["linkedin_url"],
-                "in_email_sequence": "true",
-                "email_sequence_id": seq_id,
-            })
+        store.upsert_contact({
+            "linkedin_url": c["linkedin_url"],
+            "in_email_cadence": "true",
+            "klenty_cadence_name": cadence_name,
+        })
 
     store.log_campaign_action(
         campaign_type="cold_email",
-        action="email_sent",
+        action="klenty_import",
         status="success",
-        details=json.dumps({"count": len(apollo_ids), "sequence_id": seq_id}),
+        details=json.dumps({"count": added, "cadence": cadence_name}),
     )
 
-    logger.info("Added %d contacts to email sequence %s", len(apollo_ids), seq_id)
-    return {"added": len(apollo_ids), "sequence_id": seq_id}
+    logger.info("Added %d contacts to Klenty cadence '%s'", added, cadence_name)
+    return {"added": added, "cadence": cadence_name}

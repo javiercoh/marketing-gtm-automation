@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Retargeting Audiences{% endblock %}
+{% block content %}
+<h1>Retargeting Audiences</h1>
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <strong>{{ personal_email_count }}</strong>
+    <span>Personal Emails</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ last_export_date or 'Never' }}</strong>
+    <span>Last Export</span>
+  </div>
+</div>
+
+<section>
+  <h2>Download Audience CSVs</h2>
+  <p>Upload these files to each ad platform's audience manager.</p>
+  <div style="display: flex; gap: 0.5rem;">
+    <a href="/retargeting/download/meta" role="button" class="secondary">Meta Custom Audience</a>
+    <a href="/retargeting/download/linkedin" role="button" class="secondary">LinkedIn Matched Audience</a>
+    <a href="/retargeting/download/google" role="button" class="secondary">Google Customer Match</a>
+  </div>
+</section>
+
+<section>
+  <h2>Generate Fresh Audiences</h2>
+  <form method="post" action="/trigger/retargeting">
+    <button type="submit">Generate Now</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,6 +1,10 @@
 """Poll campaign workflow — Phases 2-6.
 
 Phase 1 (register poll) is handled by the Flask UI.
+
+v3 changes:
+  - Phase 3 supports Sales Navigator search URL
+  - Phase 6 uses waterfall enrichment + Klenty (replaces Apollo sequences)
 """
 
 from __future__ import annotations
@@ -10,7 +14,9 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from shared.clients.apollo import ApolloClient
+from shared.clients.klenty import KlentyClient
 from shared.clients.phantombuster import PhantomBusterClient
+from shared.enrichment.waterfall import EmailEnrichmentEngine
 from shared.storage.blob_csv import BlobCSVStore, POLL_VOTERS_HEADERS
 from shared.utils.csv_handler import rows_to_csv_text
 from shared.utils.logger import get_logger
@@ -123,27 +129,40 @@ async def run_poll_promote(poll_id: str) -> dict:
 # PHASE 3 — Connect with new prospects
 # ======================================================================
 
-async def run_poll_connect(poll_id: str) -> dict:
-    """Send connection requests to new ICP prospects about the poll."""
+async def run_poll_connect(poll_id: str, sales_nav_url: str | None = None) -> dict:
+    """Send connection requests to new ICP prospects about the poll.
+
+    If *sales_nav_url* is provided, prospects are sourced from LinkedIn
+    Sales Navigator via PhantomBuster.  Otherwise, Apollo free search is used.
+    """
     store = _get_store()
     config = _get_config(store)
     limiter = LinkedInRateLimiter(store)
     tmpl = MessageTemplateEngine()
+    pb = PhantomBusterClient()
 
     polls = store.read_csv("polls.csv")
     poll = next((p for p in polls if p["id"] == poll_id), None)
     if not poll:
         raise ValueError(f"Poll {poll_id} not found")
 
-    # Search Apollo for ICP prospects (FREE).
-    apollo = ApolloClient()
-    filters = {}
-    if config.get("icp_job_titles"):
-        filters["person_titles"] = config["icp_job_titles"]
-    if config.get("icp_industries"):
-        filters["q_keywords"] = " ".join(config["icp_industries"])
-
-    prospects = apollo.search_people(filters=filters, per_page=50)
+    # ------------------------------------------------------------------
+    # Source prospects: Sales Nav (preferred) or Apollo free search
+    # ------------------------------------------------------------------
+    if sales_nav_url:
+        container_id = pb.launch_sales_nav_export(sales_nav_url, max_results=100)
+        pb.wait_for_completion(container_id)
+        prospects = pb.download_results(container_id)
+        prospect_source = "sales_navigator"
+    else:
+        apollo = ApolloClient()
+        filters = {}
+        if config.get("icp_job_titles"):
+            filters["person_titles"] = config["icp_job_titles"]
+        if config.get("icp_industries"):
+            filters["q_keywords"] = " ".join(config["icp_industries"])
+        prospects = apollo.search_people(filters=filters, per_page=50)
+        prospect_source = "apollo"
 
     # Filter out already-known contacts.
     existing_urls = {c.get("linkedin_url") for c in store.read_csv("contacts.csv")}
@@ -159,9 +178,10 @@ async def run_poll_connect(poll_id: str) -> dict:
             "linkedin_name": p.get("name", ""),
             "first_name": p.get("first_name", ""),
             "last_name": p.get("last_name", ""),
-            "company": p.get("organization", {}).get("name", "") if isinstance(p.get("organization"), dict) else "",
+            "company": p.get("organization", {}).get("name", "") if isinstance(p.get("organization"), dict) else p.get("company", ""),
+            "company_domain": p.get("company_domain", ""),
             "job_title": p.get("title", ""),
-            "source": "apollo",
+            "source": prospect_source,
             "is_1st_connection": "false",
         })
 
@@ -185,24 +205,30 @@ async def run_poll_connect(poll_id: str) -> dict:
         msg = tmpl.truncate_safe(msg, 300)
         pb_rows.append({"profileUrl": p.get("linkedin_url", ""), "message": msg})
 
-    # Launch PhantomBuster Auto Connect.
-    pb = PhantomBusterClient()
+    # Launch PhantomBuster Auto Connect WITH email discovery enabled.
     agent_id = os.environ.get("PB_AUTO_CONNECT_AGENT_ID", config.get("pb_auto_connect_agent_id", ""))
     container_id = pb.launch_phantom(agent_id, arguments={"spreadsheetUrl": rows_to_csv_text(pb_rows)})
 
     result = pb.wait_for_completion(container_id)
     sent_rows = pb.download_results(container_id)
 
-    # Log and update contacts.
+    # Log and update contacts (including corporate email if discovered).
     now_iso = datetime.now(timezone.utc).isoformat()
     for idx, sr in enumerate(sent_rows):
         if idx < len(batch):
             li_url = batch[idx].get("linkedin_url", "")
-            store.upsert_contact({
+            update = {
                 "linkedin_url": li_url,
                 "connection_request_sent": "true",
                 "connection_request_date": now_iso,
-            })
+            }
+            # PhantomBuster may return an email when email discovery is enabled.
+            if sr.get("email"):
+                update["corporate_email"] = sr["email"]
+                update["email_enrichment_source"] = "phantombuster"
+                update["email_enrichment_date"] = now_iso
+
+            store.upsert_contact(update)
             store.log_campaign_action(
                 campaign_type="poll_connect",
                 action="connection_request",
@@ -456,7 +482,7 @@ async def _followup_voters_for_poll(store: BlobCSVStore, config: dict, poll: dic
 # ======================================================================
 
 async def run_poll_enrich() -> dict:
-    """Enrich high-engagement voters with Apollo and add to email sequences."""
+    """Enrich poll voters via waterfall and add to Klenty cadences."""
     store = _get_store()
 
     polls = store.read_csv("polls.csv")
@@ -474,106 +500,92 @@ async def run_poll_enrich() -> dict:
 
 
 async def _enrich_voters_for_poll(store: BlobCSVStore, poll: dict) -> dict:
-    """Enrich poll voters with email via Apollo, then add to email sequence."""
+    """Enrich poll voters via waterfall, then push to Klenty."""
     poll_id = poll["id"]
-    apollo = ApolloClient()
-
-    # Check credit balance first.
-    try:
-        usage = apollo.get_credit_usage()
-        credits_remaining = usage.get("credits_limit", 100) - usage.get("credits_used", 0)
-    except Exception:
-        credits_remaining = 0
-
-    if credits_remaining <= 0:
-        logger.warning("No Apollo credits remaining — skipping enrichment")
-        store.log_campaign_action(
-            campaign_type="poll_enrich",
-            action="enriched",
-            status="skipped",
-            poll_id=poll_id,
-            details="No Apollo credits remaining",
-        )
-        return {"poll_id": poll_id, "enriched": 0, "reason": "no_credits"}
+    engine = EmailEnrichmentEngine()
+    klenty = KlentyClient()
+    cadence_name = os.environ.get("KLENTY_NURTURE_CADENCE_NAME", "poll-voter-nurture")
+    daily_budget = int(os.environ.get("DAILY_PB_EMAIL_CREDIT_BUDGET", "30"))
 
     voters = store.read_csv(f"poll_voters/{poll_id}_voters.csv")
     contacts_map: dict[str, dict] = {}
     for c in store.read_csv("contacts.csv"):
         contacts_map[c.get("linkedin_url", "")] = c
 
-    # Filter: no email yet, engagement >= 10.
+    # Filter: no corporate email yet, engagement >= 10.
     to_enrich = []
     for v in voters:
         contact = contacts_map.get(v.get("linkedin_url", ""), {})
-        if not contact.get("email") and int(contact.get("engagement_score", "0")) >= 10:
-            to_enrich.append((v, contact))
+        if not contact.get("corporate_email") and int(contact.get("engagement_score", "0")) >= 10:
+            to_enrich.append(contact)
 
-    # Cap at min(available credits, 10 per run for MVP).
-    max_enrich = min(credits_remaining, 10)
-    batch = to_enrich[:max_enrich]
+    # Batch waterfall enrichment (respects PB credit budget).
+    enriched = engine.enrich_batch(to_enrich, max_pb_credits=daily_budget)
+    enriched_count = sum(1 for c in enriched if c.get("corporate_email"))
 
-    enriched_count = 0
-    for v, contact in batch:
-        try:
-            person = apollo.enrich_person(linkedin_url=v.get("linkedin_url", ""))
-            if person.get("email"):
-                store.upsert_contact({
-                    "linkedin_url": v["linkedin_url"],
-                    "email": person["email"],
-                    "apollo_id": person.get("id", ""),
-                })
-                enriched_count += 1
-                store.log_campaign_action(
-                    campaign_type="poll_enrich",
-                    action="enriched",
-                    status="success",
-                    poll_id=poll_id,
-                    contact_id=contact.get("id", ""),
-                )
-        except Exception as exc:
-            logger.error("Enrichment failed for %s: %s", v.get("linkedin_url"), exc)
+    # Persist enrichment results.
+    for c in enriched:
+        if c.get("corporate_email"):
+            store.upsert_contact({
+                "linkedin_url": c["linkedin_url"],
+                "corporate_email": c["corporate_email"],
+                "email_enrichment_source": c.get("email_enrichment_source", ""),
+                "email_enrichment_date": c.get("email_enrichment_date", ""),
+            })
             store.log_campaign_action(
                 campaign_type="poll_enrich",
-                action="enriched",
-                status="failed",
+                action="enriched_corporate",
+                status="success",
                 poll_id=poll_id,
-                contact_id=contact.get("id", ""),
-                details=str(exc),
+                contact_id=c.get("id", ""),
+                details=c.get("email_enrichment_source", ""),
             )
 
-    # Add enriched contacts with email to email sequence.
-    sequences = []
-    try:
-        sequences = apollo.get_sequences()
-    except Exception:
-        pass
+    # Push contacts with corporate_email to Klenty cadence.
+    klenty_added = 0
+    for c in enriched:
+        email = c.get("corporate_email", "")
+        if not email or c.get("in_email_cadence") == "true":
+            continue
+        try:
+            result = klenty.create_prospect({
+                "Email": email,
+                "FirstName": c.get("first_name", ""),
+                "LastName": c.get("last_name", ""),
+                "Company": c.get("company", ""),
+                "Title": c.get("job_title", ""),
+                "CustomFields": {
+                    "source": "linkedin_poll",
+                    "poll_topic": poll.get("poll_topic", ""),
+                    "engagement_score": c.get("engagement_score", "0"),
+                },
+            })
+            prospect_id = result.get("_id", "")
+            klenty.start_cadence(email, cadence_name)
 
-    if sequences:
-        seq_id = sequences[0]["id"]
-        contacts_for_seq = store.get_contacts_by_filter(
-            has_voted_poll=True, in_email_sequence="",
-        )
-        contact_ids_with_email = [
-            c["apollo_id"]
-            for c in contacts_for_seq
-            if c.get("email") and c.get("apollo_id") and c.get("in_email_sequence") != "true"
-        ]
-
-        if contact_ids_with_email:
-            try:
-                apollo.add_to_email_sequence(contact_ids_with_email, seq_id)
-                for c in contacts_for_seq:
-                    if c.get("apollo_id") in contact_ids_with_email:
-                        store.upsert_contact({
-                            "linkedin_url": c["linkedin_url"],
-                            "in_email_sequence": "true",
-                            "email_sequence_id": seq_id,
-                        })
-            except Exception as exc:
-                logger.error("Failed to add contacts to sequence: %s", exc)
+            store.upsert_contact({
+                "linkedin_url": c["linkedin_url"],
+                "in_email_cadence": "true",
+                "klenty_prospect_id": prospect_id,
+                "klenty_cadence_name": cadence_name,
+            })
+            klenty_added += 1
+            store.log_campaign_action(
+                campaign_type="poll_enrich",
+                action="klenty_cadence_started",
+                status="success",
+                poll_id=poll_id,
+                contact_id=c.get("id", ""),
+                details=cadence_name,
+            )
+        except Exception as exc:
+            logger.error("Klenty add failed for %s: %s", email, exc)
 
     # Update poll status.
     store.upsert_poll({"id": poll_id, "status": "completed"})
 
-    logger.info("Enriched %d voters for poll %s", enriched_count, poll_id)
-    return {"poll_id": poll_id, "enriched": enriched_count}
+    logger.info(
+        "Poll %s: enriched %d voters, added %d to Klenty",
+        poll_id, enriched_count, klenty_added,
+    )
+    return {"poll_id": poll_id, "enriched": enriched_count, "klenty_added": klenty_added}

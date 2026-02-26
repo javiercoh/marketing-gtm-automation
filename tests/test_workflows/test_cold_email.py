@@ -1,4 +1,4 @@
-"""Tests for shared.workflows.cold_email."""
+"""Tests for shared.workflows.cold_email (v3 — Klenty)."""
 
 from unittest.mock import MagicMock, patch
 
@@ -15,27 +15,27 @@ def seeded_store(store):
             "linkedin_url": f"https://linkedin.com/in/user{i}",
             "first_name": f"User{i}",
             "last_name": "Test",
-            "email": f"user{i}@example.com",
-            "apollo_id": f"apollo_{i}",
+            "corporate_email": f"user{i}@example.com",
+            "company": "Acme",
+            "company_domain": "acme.com",
             "engagement_score": "10",
-            "in_email_sequence": "",
+            "in_email_cadence": "",
             "source": "apollo",
         })
-    # One contact without email — should be excluded.
+    # Contact without corporate email — should be excluded.
     store.upsert_contact({
         "linkedin_url": "https://linkedin.com/in/noemail",
         "first_name": "NoEmail",
         "engagement_score": "15",
-        "in_email_sequence": "",
+        "in_email_cadence": "",
     })
-    # One contact already in sequence — should be excluded.
+    # Contact already in cadence — should be excluded.
     store.upsert_contact({
         "linkedin_url": "https://linkedin.com/in/already",
         "first_name": "Already",
-        "email": "already@example.com",
-        "apollo_id": "apollo_x",
+        "corporate_email": "already@example.com",
         "engagement_score": "20",
-        "in_email_sequence": "true",
+        "in_email_cadence": "true",
     })
     return store
 
@@ -43,26 +43,32 @@ def seeded_store(store):
 class TestRunColdEmail:
     @pytest.mark.asyncio
     @patch("shared.workflows.cold_email._get_store")
-    @patch("shared.workflows.cold_email.ApolloClient")
-    async def test_adds_eligible_contacts_to_sequence(self, mock_apollo_cls, mock_store_fn, seeded_store):
+    @patch("shared.workflows.cold_email.KlentyClient")
+    async def test_adds_eligible_contacts_to_klenty(self, mock_klenty_cls, mock_store_fn, seeded_store):
         mock_store_fn.return_value = seeded_store
 
-        mock_apollo = MagicMock()
-        mock_apollo_cls.return_value = mock_apollo
-        mock_apollo.get_sequences.return_value = [{"id": "seq_1", "name": "Intro"}]
-        mock_apollo.add_to_email_sequence.return_value = {"contacts_added": 3}
+        mock_klenty = MagicMock()
+        mock_klenty_cls.return_value = mock_klenty
+        mock_klenty.import_prospects_to_list.return_value = {"imported": 3, "results": []}
 
         result = await run_cold_email()
 
         assert result["added"] == 3
-        assert result["sequence_id"] == "seq_1"
-        mock_apollo.add_to_email_sequence.assert_called_once()
+        assert result["cadence"] == "cold-intro"
+        mock_klenty.import_prospects_to_list.assert_called_once()
 
-        # Contacts should be marked as in_email_sequence.
+        # All args should use corporate_email as "Email".
+        call_args = mock_klenty.import_prospects_to_list.call_args
+        prospects = call_args[0][0]
+        assert all(p.get("Email") for p in prospects)
+        assert call_args[0][1] == "cold-outreach"
+
+        # Contacts should be marked as in_email_cadence.
         contacts = seeded_store.read_csv("contacts.csv")
         for c in contacts:
-            if c.get("email") and c.get("apollo_id") and c.get("first_name", "").startswith("User"):
-                assert c["in_email_sequence"] == "true"
+            if c.get("corporate_email") and c.get("first_name", "").startswith("User"):
+                assert c["in_email_cadence"] == "true"
+                assert c["klenty_cadence_name"] == "cold-intro"
 
     @pytest.mark.asyncio
     @patch("shared.workflows.cold_email._get_store")
@@ -74,40 +80,31 @@ class TestRunColdEmail:
 
     @pytest.mark.asyncio
     @patch("shared.workflows.cold_email._get_store")
-    @patch("shared.workflows.cold_email.ApolloClient")
-    async def test_no_sequences_configured(self, mock_apollo_cls, mock_store_fn, seeded_store):
+    @patch("shared.workflows.cold_email.KlentyClient")
+    async def test_handles_klenty_error(self, mock_klenty_cls, mock_store_fn, seeded_store):
         mock_store_fn.return_value = seeded_store
 
-        mock_apollo = MagicMock()
-        mock_apollo_cls.return_value = mock_apollo
-        mock_apollo.get_sequences.return_value = []
+        mock_klenty = MagicMock()
+        mock_klenty_cls.return_value = mock_klenty
+        mock_klenty.import_prospects_to_list.side_effect = Exception("Klenty down")
 
         result = await run_cold_email()
         assert result["added"] == 0
-        assert result["reason"] == "no_sequences"
+        assert "error" in result
 
     @pytest.mark.asyncio
     @patch("shared.workflows.cold_email._get_store")
-    @patch("shared.workflows.cold_email.ApolloClient")
-    async def test_creates_apollo_contacts_when_no_id(self, mock_apollo_cls, mock_store_fn, store):
-        # Contact with email but no apollo_id.
+    @patch("shared.workflows.cold_email.KlentyClient")
+    async def test_excludes_low_engagement(self, mock_klenty_cls, mock_store_fn, store):
+        """Contacts with engagement_score < 5 should be excluded."""
         store.upsert_contact({
-            "linkedin_url": "https://linkedin.com/in/newcontact",
-            "first_name": "New",
-            "last_name": "Contact",
-            "email": "new@example.com",
-            "engagement_score": "10",
-            "in_email_sequence": "",
+            "linkedin_url": "https://linkedin.com/in/low",
+            "corporate_email": "low@test.com",
+            "engagement_score": "2",
+            "in_email_cadence": "",
         })
         mock_store_fn.return_value = store
 
-        mock_apollo = MagicMock()
-        mock_apollo_cls.return_value = mock_apollo
-        mock_apollo.get_sequences.return_value = [{"id": "seq_1", "name": "Intro"}]
-        mock_apollo.create_contact.return_value = {"contact": {"id": "new_apollo_id"}}
-        mock_apollo.add_to_email_sequence.return_value = {"contacts_added": 1}
-
         result = await run_cold_email()
-
-        assert result["added"] == 1
-        mock_apollo.create_contact.assert_called_once()
+        assert result["added"] == 0
+        assert result["reason"] == "no_eligible_contacts"

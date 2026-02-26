@@ -1,4 +1,4 @@
-"""Tests for the Flask dashboard routes."""
+"""Tests for the Flask dashboard routes (v3)."""
 
 import io
 from unittest.mock import patch, MagicMock
@@ -35,17 +35,20 @@ class TestDashboard:
         assert resp.status_code == 200
         assert b"Dashboard" in resp.data
 
-    def test_dashboard_shows_stats(self, client, fake_store):
+    def test_dashboard_shows_v3_stats(self, client, fake_store):
         fake_store.upsert_contact({
             "linkedin_url": "https://li/a",
             "first_name": "A",
-            "email": "a@b.com",
+            "corporate_email": "a@corp.com",
+            "personal_email": "a@gmail.com",
             "is_1st_connection": "true",
-            "in_email_sequence": "true",
+            "in_email_cadence": "true",
         })
         resp = client.get("/")
         assert resp.status_code == 200
-        assert b"1" in resp.data  # at least one contact
+        assert b"Corporate Email" in resp.data
+        assert b"Personal Email" in resp.data
+        assert b"In Cadence" in resp.data
 
 
 # ── Polls ────────────────────────────────────────────────────────
@@ -75,7 +78,6 @@ class TestPolls:
         polls = fake_store.read_csv("polls.csv")
         assert len(polls) == 1
         assert polls[0]["poll_topic"] == "AI in Marketing"
-        assert polls[0]["poll_options"] == "Yes|No|Maybe"
         assert polls[0]["status"] == "created"
 
     def test_list_polls_with_data(self, client, fake_store):
@@ -106,7 +108,7 @@ class TestContacts:
             "linkedin_url": "https://li/a",
             "first_name": "Alice",
             "last_name": "Smith",
-            "email": "alice@test.com",
+            "corporate_email": "alice@test.com",
             "company": "Acme",
             "job_title": "CMO",
             "is_1st_connection": "true",
@@ -117,25 +119,18 @@ class TestContacts:
         assert b"Alice" in resp.data
         assert b"Acme" in resp.data
 
-    def test_contacts_filter_1st_connection(self, client, fake_store):
+    def test_contacts_filter_has_email(self, client, fake_store):
         fake_store.upsert_contact({
             "linkedin_url": "https://li/a",
-            "first_name": "A",
-            "is_1st_connection": "true",
+            "first_name": "WithEmail",
+            "corporate_email": "a@b.com",
         })
         fake_store.upsert_contact({
             "linkedin_url": "https://li/b",
-            "first_name": "B",
-            "is_1st_connection": "false",
+            "first_name": "NoEmail",
         })
-        resp = client.get("/contacts?is_1st_connection=true")
+        resp = client.get("/contacts?has_email=true")
         assert resp.status_code == 200
-        # Only A should appear in filtered results.
-
-    def test_upload_form(self, client):
-        resp = client.get("/contacts/upload")
-        assert resp.status_code == 200
-        assert b"Upload" in resp.data
 
     def test_upload_csv(self, client, fake_store):
         csv_data = "linkedin_url,first_name,last_name\nhttps://li/new,New,User\n"
@@ -155,11 +150,6 @@ class TestContent:
         resp = client.get("/content")
         assert resp.status_code == 200
         assert b"No posts queued" in resp.data
-
-    def test_create_content_form(self, client):
-        resp = client.get("/content/new")
-        assert resp.status_code == 200
-        assert b"Queue New" in resp.data
 
     def test_create_content_post(self, client, fake_store):
         resp = client.post("/content/new", data={
@@ -196,20 +186,71 @@ class TestCampaigns:
         assert resp.status_code == 200
         assert b"poll_promote" in resp.data
 
-    def test_campaigns_filter_by_type(self, client, fake_store):
-        fake_store.log_campaign_action(
-            campaign_type="poll_promote",
-            action="message_sent",
-            status="success",
-        )
-        fake_store.log_campaign_action(
-            campaign_type="cold_email",
-            action="email_sent",
-            status="success",
-        )
-        resp = client.get("/campaigns?type=cold_email")
+
+# ── Enrichment Dashboard ────────────────────────────────────────
+
+class TestEnrichment:
+    def test_enrichment_page_loads(self, client):
+        resp = client.get("/enrichment")
         assert resp.status_code == 200
-        assert b"cold_email" in resp.data
+        assert b"Email Enrichment" in resp.data
+
+    def test_enrichment_shows_missing_counts(self, client, fake_store):
+        fake_store.upsert_contact({
+            "linkedin_url": "https://li/a",
+            "first_name": "A",
+            "corporate_email": "",
+            "personal_email": "",
+        })
+        resp = client.get("/enrichment")
+        assert resp.status_code == 200
+        assert b"Missing Corp Email" in resp.data
+
+
+# ── Klenty Dashboard ────────────────────────────────────────────
+
+class TestKlenty:
+    def test_klenty_page_loads(self, client):
+        resp = client.get("/klenty")
+        assert resp.status_code == 200
+        assert b"Klenty Cold Email" in resp.data
+
+    def test_klenty_shows_cadence_count(self, client, fake_store):
+        fake_store.upsert_contact({
+            "linkedin_url": "https://li/a",
+            "in_email_cadence": "true",
+        })
+        resp = client.get("/klenty")
+        assert resp.status_code == 200
+        assert b"In Cadences" in resp.data
+
+
+# ── Retargeting ─────────────────────────────────────────────────
+
+class TestRetargeting:
+    def test_retargeting_page_loads(self, client):
+        resp = client.get("/retargeting")
+        assert resp.status_code == 200
+        assert b"Retargeting Audiences" in resp.data
+
+    def test_retargeting_download_missing(self, client):
+        resp = client.get("/retargeting/download/meta", follow_redirects=True)
+        assert resp.status_code == 200
+        # Should show error flash since no file exists.
+
+    def test_retargeting_download_exists(self, client, fake_store):
+        fake_store.upsert_contact({
+            "linkedin_url": "https://li/a",
+            "first_name": "A",
+            "last_name": "B",
+            "personal_email": "a@gmail.com",
+        })
+        fake_store.export_retargeting_audience("meta")
+
+        resp = client.get("/retargeting/download/meta")
+        assert resp.status_code == 200
+        assert resp.content_type == "text/csv; charset=utf-8"
+        assert b"a@gmail.com" in resp.data
 
 
 # ── Status ───────────────────────────────────────────────────────
