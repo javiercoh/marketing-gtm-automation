@@ -1,56 +1,61 @@
 {% extends "base.html" %}
 {% block title %}Contacts{% endblock %}
 {% block content %}
-<h1>Contacts <small>({{ total }} total)</small></h1>
+<h1 class="page-title">Contacts <small>({{ total }} total)</small></h1>
 
-<div style="display:flex;gap:0.5rem;margin-bottom:1rem;">
-  <a href="/contacts" role="button" class="secondary outline">All</a>
-  <a href="/contacts?is_1st_connection=true" role="button" class="secondary outline">1st Connections</a>
-  <a href="/contacts?has_email=true" role="button" class="secondary outline">With Email</a>
-  <a href="/contacts/upload" role="button" class="contrast outline">Upload CSV</a>
+<div class="btn-group">
+  <a href="/contacts" class="btn-ghost {% if not request.args.get('is_1st_connection') and not request.args.get('has_email') %}active{% endif %}">All</a>
+  <a href="/contacts?is_1st_connection=true" class="btn-ghost {% if request.args.get('is_1st_connection') %}active{% endif %}">1st Connections</a>
+  <a href="/contacts?has_email=true" class="btn-ghost {% if request.args.get('has_email') %}active{% endif %}">With Email</a>
+  <a href="/contacts/upload" class="btn-secondary btn-sm"><i class="fa-solid fa-upload"></i> Upload CSV</a>
 </div>
 
 {% if contacts %}
-<figure>
-<table>
-  <thead>
-    <tr>
-      <th>Name</th><th>Company</th><th>Title</th><th>Email</th>
-      <th>1st</th><th>Score</th><th>Source</th><th>Updated</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for c in contacts %}
-    <tr>
-      <td>{{ c.first_name }} {{ c.last_name }}</td>
-      <td>{{ c.company }}</td>
-      <td>{{ c.job_title }}</td>
-      <td>{{ c.email }}</td>
-      <td>{{ c.is_1st_connection }}</td>
-      <td>{{ c.engagement_score }}</td>
-      <td>{{ c.source }}</td>
-      <td>{{ c.updated_at[:10] if c.updated_at else '' }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-</figure>
+<div class="card-section" style="padding:0;overflow:hidden;">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th><th>Company</th><th>Title</th><th>Email</th>
+          <th>1st</th><th>Score</th><th>Source</th><th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contacts %}
+        <tr>
+          <td style="font-weight:600;">{{ c.first_name }} {{ c.last_name }}</td>
+          <td>{{ c.company }}</td>
+          <td>{{ c.job_title }}</td>
+          <td><span class="text-sm">{{ c.email }}</span></td>
+          <td>{% if c.is_1st_connection == 'true' %}<i class="fa-solid fa-check" style="color:var(--green);"></i>{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+          <td><strong>{{ c.engagement_score }}</strong></td>
+          <td><span class="text-sm text-muted">{{ c.source }}</span></td>
+          <td><span class="text-sm text-muted">{{ c.updated_at[:10] if c.updated_at else '' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 
 {% if total_pages > 1 %}
-<nav>
-  <ul>
-    {% if page > 1 %}
-    <li><a href="?page={{ page - 1 }}&per_page={{ per_page }}">&laquo; Prev</a></li>
-    {% endif %}
-    <li>Page {{ page }} of {{ total_pages }}</li>
-    {% if page < total_pages %}
-    <li><a href="?page={{ page + 1 }}&per_page={{ per_page }}">Next &raquo;</a></li>
-    {% endif %}
-  </ul>
-</nav>
+<div class="pagination">
+  {% if page > 1 %}
+  <a href="?page={{ page - 1 }}&per_page={{ per_page }}">&laquo; Prev</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="?page={{ page + 1 }}&per_page={{ per_page }}">Next &raquo;</a>
+  {% endif %}
+</div>
 {% endif %}
 
 {% else %}
-<p>No contacts yet.</p>
+<div class="card-section">
+  <div class="empty-state">
+    <i class="fa-solid fa-address-book"></i>
+    <p>No contacts yet.</p>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

@@ -1,39 +1,53 @@
 {% extends "base.html" %}
 {% block title %}System Status{% endblock %}
 {% block content %}
-<h1>System Status</h1>
+<h1 class="page-title">System Status</h1>
 
-<section>
-  <h2>Configuration</h2>
-  <p>Configure API keys and agent IDs in <code>local.settings.json</code> or Azure Function App Settings.</p>
-  <table>
-    <tr><td>Azure Blob Storage</td><td><span class="badge badge-success">Connected</span></td></tr>
-    <tr><td>PhantomBuster API Key</td><td>Check <code>PHANTOMBUSTER_API_KEY</code></td></tr>
-    <tr><td>Apollo API Key</td><td>Check <code>APOLLO_API_KEY</code></td></tr>
-    <tr><td>Getlate API Key</td><td>Check <code>GETLATE_API_KEY</code></td></tr>
-  </table>
-</section>
+<div class="card-section">
+  <h2 class="section-title"><i class="fa-solid fa-gear" style="color:var(--gray-400);margin-right:8px;"></i>Configuration</h2>
+  <p class="text-muted text-sm mb-md">Configure API keys and agent IDs in <code>local.settings.json</code> or Azure Function App Settings.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Service</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td style="font-weight:600;">Azure Blob Storage</td><td><span class="badge badge-success">Connected</span></td></tr>
+        <tr><td style="font-weight:600;">PhantomBuster API Key</td><td><span class="text-sm text-muted">Check <code>PHANTOMBUSTER_API_KEY</code></span></td></tr>
+        <tr><td style="font-weight:600;">Apollo API Key</td><td><span class="text-sm text-muted">Check <code>APOLLO_API_KEY</code></span></td></tr>
+        <tr><td style="font-weight:600;">Getlate API Key</td><td><span class="text-sm text-muted">Check <code>GETLATE_API_KEY</code></span></td></tr>
+        <tr><td style="font-weight:600;">Hunter.io API Key</td><td><span class="text-sm text-muted">Check <code>HUNTER_API_KEY</code></span></td></tr>
+        <tr><td style="font-weight:600;">Klenty API Key</td><td><span class="text-sm text-muted">Check <code>KLENTY_API_KEY</code></span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 
-<section>
-  <h2>Recent Errors</h2>
+<div class="card-section">
+  <h2 class="section-title"><i class="fa-solid fa-triangle-exclamation" style="color:var(--red);margin-right:8px;"></i>Recent Errors</h2>
   {% if errors %}
-  <table>
-    <thead>
-      <tr><th>Time</th><th>Type</th><th>Action</th><th>Details</th></tr>
-    </thead>
-    <tbody>
-      {% for e in errors %}
-      <tr>
-        <td>{{ e.timestamp[:19] }}</td>
-        <td>{{ e.campaign_type }}</td>
-        <td>{{ e.action }}</td>
-        <td><small>{{ e.details }}</small></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Type</th><th>Action</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for e in errors %}
+        <tr>
+          <td><span class="text-sm">{{ e.timestamp[:19] }}</span></td>
+          <td>{{ e.campaign_type }}</td>
+          <td>{{ e.action }}</td>
+          <td><span class="text-sm text-muted">{{ e.details }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p>No recent errors.</p>
+  <div class="empty-state">
+    <i class="fa-solid fa-circle-check" style="color:var(--green);"></i>
+    <p>No recent errors.</p>
+  </div>
   {% endif %}
-</section>
+</div>
 {% endblock %}

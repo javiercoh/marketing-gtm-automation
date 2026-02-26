@@ -1,25 +1,37 @@
 {% extends "base.html" %}
 {% block title %}New Poll{% endblock %}
 {% block content %}
-<h1>Register New Poll</h1>
-<p>Create the poll on LinkedIn first, then register it here.</p>
+<h1 class="page-title">Register New Poll</h1>
+<p class="text-muted mb-md">Create the poll on LinkedIn first, then register it here.</p>
 
-<form method="post">
-  <label for="poll_url">Poll URL <small>(paste from LinkedIn)</small></label>
-  <input type="url" id="poll_url" name="poll_url" required placeholder="https://www.linkedin.com/feed/update/...">
+<div class="card-section" style="max-width:640px;">
+  <form method="post">
+    <div class="form-group">
+      <label class="form-label" for="poll_url">Poll URL <small>(paste from LinkedIn)</small></label>
+      <input class="form-input" type="url" id="poll_url" name="poll_url" required placeholder="https://www.linkedin.com/feed/update/...">
+    </div>
 
-  <label for="poll_topic">Poll Topic</label>
-  <input type="text" id="poll_topic" name="poll_topic" required placeholder="e.g. AI in Marketing">
+    <div class="form-group">
+      <label class="form-label" for="poll_topic">Poll Topic</label>
+      <input class="form-input" type="text" id="poll_topic" name="poll_topic" required placeholder="e.g. AI in Marketing">
+    </div>
 
-  <label for="poll_options">Poll Options <small>(one per line)</small></label>
-  <textarea id="poll_options" name="poll_options" required rows="4" placeholder="Yes&#10;No&#10;Maybe"></textarea>
+    <div class="form-group">
+      <label class="form-label" for="poll_options">Poll Options <small>(one per line)</small></label>
+      <textarea class="form-input form-textarea" id="poll_options" name="poll_options" required rows="4" placeholder="Yes&#10;No&#10;Maybe"></textarea>
+    </div>
 
-  <label for="blog_url">Blog URL <small>(follow-up link)</small></label>
-  <input type="url" id="blog_url" name="blog_url" required placeholder="https://yourblog.com/post-slug">
+    <div class="form-group">
+      <label class="form-label" for="blog_url">Blog URL <small>(follow-up link)</small></label>
+      <input class="form-input" type="url" id="blog_url" name="blog_url" required placeholder="https://yourblog.com/post-slug">
+    </div>
 
-  <label for="posted_date">Posted Date</label>
-  <input type="date" id="posted_date" name="posted_date" required>
+    <div class="form-group">
+      <label class="form-label" for="posted_date">Posted Date</label>
+      <input class="form-input" type="date" id="posted_date" name="posted_date" required>
+    </div>
 
-  <button type="submit">Create Poll</button>
-</form>
+    <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Create Poll</button>
+  </form>
+</div>
 {% endblock %}

@@ -1,56 +1,67 @@
 {% extends "base.html" %}
 {% block title %}Klenty Dashboard{% endblock %}
 {% block content %}
-<h1>Klenty Cold Email</h1>
-
-<section>
-  <h2>Active Cadences</h2>
-  {% if cadences %}
-  <table>
-    <thead>
-      <tr><th>Name</th><th>Prospects</th></tr>
-    </thead>
-    <tbody>
-      {% for c in cadences %}
-      <tr>
-        <td>{{ c.name }}</td>
-        <td>{{ c.prospect_count|default('-') }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p>No cadences found. Configure them in the Klenty UI.</p>
-  {% endif %}
-</section>
-
-<section>
-  <h2>Recent Engagement</h2>
-  {% if engagement_logs %}
-  <table>
-    <thead>
-      <tr><th>Time</th><th>Action</th><th>Contact</th><th>Status</th></tr>
-    </thead>
-    <tbody>
-      {% for l in engagement_logs %}
-      <tr>
-        <td>{{ l.timestamp[:19] }}</td>
-        <td>{{ l.action }}</td>
-        <td>{{ l.contact_id }}</td>
-        <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p>No engagement events yet.</p>
-  {% endif %}
-</section>
+<h1 class="page-title">Klenty Cold Email</h1>
 
 <div class="stat-grid">
   <div class="stat-card">
-    <strong>{{ contacts_in_cadence }}</strong>
-    <span>In Cadences</span>
+    <div class="stat-icon stat-icon-green"><i class="fa-solid fa-paper-plane"></i></div>
+    <div class="stat-number">{{ contacts_in_cadence }}</div>
+    <div class="stat-label">In Cadences</div>
   </div>
+</div>
+
+<div class="card-section">
+  <h2 class="section-title">Active Cadences</h2>
+  {% if cadences %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Prospects</th></tr>
+      </thead>
+      <tbody>
+        {% for c in cadences %}
+        <tr>
+          <td style="font-weight:600;">{{ c.name }}</td>
+          <td>{{ c.prospect_count|default('-') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fa-solid fa-envelopes-bulk"></i>
+    <p>No cadences found. Configure them in the Klenty UI.</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card-section">
+  <h2 class="section-title">Recent Engagement</h2>
+  {% if engagement_logs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Action</th><th>Contact</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for l in engagement_logs %}
+        <tr>
+          <td><span class="text-sm">{{ l.timestamp[:19] }}</span></td>
+          <td>{{ l.action }}</td>
+          <td><span class="text-sm">{{ l.contact_id }}</span></td>
+          <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fa-solid fa-chart-line"></i>
+    <p>No engagement events yet.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

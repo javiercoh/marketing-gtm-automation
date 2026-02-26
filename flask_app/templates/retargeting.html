@@ -1,33 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Retargeting Audiences{% endblock %}
 {% block content %}
-<h1>Retargeting Audiences</h1>
+<h1 class="page-title">Retargeting Audiences</h1>
 
 <div class="stat-grid">
   <div class="stat-card">
-    <strong>{{ personal_email_count }}</strong>
-    <span>Personal Emails</span>
+    <div class="stat-icon stat-icon-purple"><i class="fa-solid fa-at"></i></div>
+    <div class="stat-number">{{ personal_email_count }}</div>
+    <div class="stat-label">Personal Emails</div>
   </div>
   <div class="stat-card">
-    <strong>{{ last_export_date or 'Never' }}</strong>
-    <span>Last Export</span>
+    <div class="stat-icon stat-icon-blue"><i class="fa-solid fa-clock"></i></div>
+    <div class="stat-number" style="font-size:20px;">{{ last_export_date or 'Never' }}</div>
+    <div class="stat-label">Last Export</div>
   </div>
 </div>
 
-<section>
-  <h2>Download Audience CSVs</h2>
-  <p>Upload these files to each ad platform's audience manager.</p>
-  <div style="display: flex; gap: 0.5rem;">
-    <a href="/retargeting/download/meta" role="button" class="secondary">Meta Custom Audience</a>
-    <a href="/retargeting/download/linkedin" role="button" class="secondary">LinkedIn Matched Audience</a>
-    <a href="/retargeting/download/google" role="button" class="secondary">Google Customer Match</a>
+<div class="card-section">
+  <h2 class="section-title">Download Audience CSVs</h2>
+  <p class="text-muted text-sm mb-md">Upload these files to each ad platform's audience manager.</p>
+  <div class="flex-row">
+    <a href="/retargeting/download/meta" class="btn-secondary btn-sm"><i class="fa-brands fa-meta"></i> Meta Custom Audience</a>
+    <a href="/retargeting/download/linkedin" class="btn-secondary btn-sm"><i class="fa-brands fa-linkedin"></i> LinkedIn Matched Audience</a>
+    <a href="/retargeting/download/google" class="btn-secondary btn-sm"><i class="fa-brands fa-google"></i> Google Customer Match</a>
   </div>
-</section>
+</div>
 
-<section>
-  <h2>Generate Fresh Audiences</h2>
+<div class="card-section">
+  <h2 class="section-title">Generate Fresh Audiences</h2>
   <form method="post" action="/trigger/retargeting">
-    <button type="submit">Generate Now</button>
+    <button type="submit" class="btn-primary"><i class="fa-solid fa-bullseye"></i> Generate Now</button>
   </form>
-</section>
+</div>
 {% endblock %}

@@ -1,39 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Campaign Log{% endblock %}
 {% block content %}
-<h1>Campaign Log</h1>
+<h1 class="page-title">Campaign Log</h1>
 
-<div style="display:flex;gap:0.5rem;margin-bottom:1rem;">
-  <a href="/campaigns" role="button" class="secondary outline">All</a>
-  <a href="/campaigns?type=poll_promote" role="button" class="secondary outline">Poll Promote</a>
-  <a href="/campaigns?type=poll_connect" role="button" class="secondary outline">Poll Connect</a>
-  <a href="/campaigns?type=poll_followup" role="button" class="secondary outline">Poll Follow-up</a>
-  <a href="/campaigns?type=regular_post" role="button" class="secondary outline">Regular Post</a>
-  <a href="/campaigns?type=cold_email" role="button" class="secondary outline">Cold Email</a>
+<div class="btn-group">
+  <a href="/campaigns" class="btn-ghost {% if not request.args.get('type') %}active{% endif %}">All</a>
+  <a href="/campaigns?type=poll_promote" class="btn-ghost {% if request.args.get('type') == 'poll_promote' %}active{% endif %}">Poll Promote</a>
+  <a href="/campaigns?type=poll_connect" class="btn-ghost {% if request.args.get('type') == 'poll_connect' %}active{% endif %}">Poll Connect</a>
+  <a href="/campaigns?type=poll_followup" class="btn-ghost {% if request.args.get('type') == 'poll_followup' %}active{% endif %}">Poll Follow-up</a>
+  <a href="/campaigns?type=regular_post" class="btn-ghost {% if request.args.get('type') == 'regular_post' %}active{% endif %}">Regular Post</a>
+  <a href="/campaigns?type=cold_email" class="btn-ghost {% if request.args.get('type') == 'cold_email' %}active{% endif %}">Cold Email</a>
 </div>
 
 {% if logs %}
-<figure>
-<table>
-  <thead>
-    <tr><th>Timestamp</th><th>Type</th><th>Action</th><th>Poll</th><th>Contact</th><th>Status</th><th>Details</th></tr>
-  </thead>
-  <tbody>
-    {% for l in logs %}
-    <tr>
-      <td>{{ l.timestamp[:19] }}</td>
-      <td>{{ l.campaign_type }}</td>
-      <td>{{ l.action }}</td>
-      <td>{{ l.poll_id }}</td>
-      <td>{{ l.contact_id[:8] }}{% if l.contact_id|length > 8 %}&hellip;{% endif %}</td>
-      <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
-      <td><small>{{ l.details[:60] }}{% if l.details|length > 60 %}&hellip;{% endif %}</small></td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-</figure>
+<div class="card-section" style="padding:0;overflow:hidden;">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Timestamp</th><th>Type</th><th>Action</th><th>Poll</th><th>Contact</th><th>Status</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for l in logs %}
+        <tr>
+          <td><span class="text-sm">{{ l.timestamp[:19] }}</span></td>
+          <td>{{ l.campaign_type }}</td>
+          <td>{{ l.action }}</td>
+          <td>{{ l.poll_id }}</td>
+          <td><span class="text-sm text-muted">{{ l.contact_id[:8] }}{% if l.contact_id|length > 8 %}&hellip;{% endif %}</span></td>
+          <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
+          <td><span class="text-sm text-muted">{{ l.details[:60] }}{% if l.details|length > 60 %}&hellip;{% endif %}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% else %}
-<p>No campaign activity yet.</p>
+<div class="card-section">
+  <div class="empty-state">
+    <i class="fa-solid fa-clipboard-list"></i>
+    <p>No campaign activity yet.</p>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

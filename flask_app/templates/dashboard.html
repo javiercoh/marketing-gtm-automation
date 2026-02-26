@@ -1,90 +1,102 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
+<h1 class="page-title">Dashboard</h1>
 
 <div class="stat-grid">
   <div class="stat-card">
-    <strong>{{ total_contacts }}</strong>
-    <span>Total Contacts</span>
+    <div class="stat-icon stat-icon-orange"><i class="fa-solid fa-users"></i></div>
+    <div class="stat-number">{{ total_contacts }}</div>
+    <div class="stat-label">Total Contacts</div>
   </div>
   <div class="stat-card">
-    <strong>{{ contacts_with_corporate_email }}</strong>
-    <span>Corporate Email</span>
+    <div class="stat-icon stat-icon-blue"><i class="fa-solid fa-envelope"></i></div>
+    <div class="stat-number">{{ contacts_with_corporate_email }}</div>
+    <div class="stat-label">Corporate Email</div>
   </div>
   <div class="stat-card">
-    <strong>{{ contacts_with_personal_email }}</strong>
-    <span>Personal Email</span>
+    <div class="stat-icon stat-icon-purple"><i class="fa-solid fa-at"></i></div>
+    <div class="stat-number">{{ contacts_with_personal_email }}</div>
+    <div class="stat-label">Personal Email</div>
   </div>
   <div class="stat-card">
-    <strong>{{ contacts_in_cadence }}</strong>
-    <span>In Cadence</span>
+    <div class="stat-icon stat-icon-green"><i class="fa-solid fa-paper-plane"></i></div>
+    <div class="stat-number">{{ contacts_in_cadence }}</div>
+    <div class="stat-label">In Cadence</div>
   </div>
   <div class="stat-card">
-    <strong>{{ first_connections }}</strong>
-    <span>1st Connections</span>
+    <div class="stat-icon stat-icon-orange"><i class="fa-solid fa-link"></i></div>
+    <div class="stat-number">{{ first_connections }}</div>
+    <div class="stat-label">1st Connections</div>
   </div>
 </div>
 
-<section>
-  <h2>Active Polls</h2>
+<div class="card-section">
+  <h2 class="section-title">Active Polls</h2>
   {% if polls %}
-  <table>
-    <thead>
-      <tr><th>ID</th><th>Topic</th><th>Status</th><th>Posted</th></tr>
-    </thead>
-    <tbody>
-      {% for p in polls %}
-      <tr>
-        <td>{{ p.id }}</td>
-        <td>{{ p.poll_topic }}</td>
-        <td><span class="badge badge-{{ p.status }}">{{ p.status }}</span></td>
-        <td>{{ p.posted_date }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Topic</th><th>Status</th><th>Posted</th></tr>
+      </thead>
+      <tbody>
+        {% for p in polls %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.poll_topic }}</td>
+          <td><span class="badge badge-{{ p.status }}">{{ p.status }}</span></td>
+          <td>{{ p.posted_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p>No polls yet. <a href="/polls/new">Create one</a>.</p>
+  <div class="empty-state">
+    <i class="fa-solid fa-chart-bar"></i>
+    <p>No polls yet. <a href="/polls/new" style="color:var(--orange);font-weight:600;">Create one</a>.</p>
+  </div>
   {% endif %}
-</section>
+</div>
 
 {% if next_post %}
-<section>
-  <h2>Next Scheduled Post</h2>
+<div class="card-section">
+  <h2 class="section-title">Next Scheduled Post</h2>
   <p><strong>{{ next_post.id }}</strong> &mdash; scheduled for {{ next_post.scheduled_for }}</p>
-  <p>{{ next_post.text[:120] }}{% if next_post.text|length > 120 %}&hellip;{% endif %}</p>
-</section>
+  <p class="text-muted text-sm" style="margin-top:8px;">{{ next_post.text[:120] }}{% if next_post.text|length > 120 %}&hellip;{% endif %}</p>
+</div>
 {% endif %}
 
 {% if recent_logs %}
-<section>
-  <h2>Recent Activity</h2>
-  <table>
-    <thead>
-      <tr><th>Time</th><th>Type</th><th>Action</th><th>Status</th></tr>
-    </thead>
-    <tbody>
-      {% for l in recent_logs %}
-      <tr>
-        <td>{{ l.timestamp[:19] }}</td>
-        <td>{{ l.campaign_type }}</td>
-        <td>{{ l.action }}</td>
-        <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
+<div class="card-section">
+  <h2 class="section-title">Recent Activity</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Type</th><th>Action</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for l in recent_logs %}
+        <tr>
+          <td>{{ l.timestamp[:19] }}</td>
+          <td>{{ l.campaign_type }}</td>
+          <td>{{ l.action }}</td>
+          <td><span class="badge badge-{{ l.status }}">{{ l.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endif %}
 
-<section>
-  <h2>Manual Triggers</h2>
-  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-    <form method="post" action="/trigger/regular_post"><button type="submit" class="secondary">Run Regular Post</button></form>
-    <form method="post" action="/trigger/cold_email"><button type="submit" class="secondary">Run Cold Email</button></form>
-    <form method="post" action="/trigger/enrichment"><button type="submit" class="secondary">Run Enrichment</button></form>
-    <form method="post" action="/trigger/retargeting"><button type="submit" class="secondary">Sync Retargeting</button></form>
+<div class="card-section">
+  <h2 class="section-title">Manual Triggers</h2>
+  <div class="flex-row">
+    <form method="post" action="/trigger/regular_post"><button type="submit" class="btn-secondary btn-sm"><i class="fa-solid fa-pen-to-square"></i> Regular Post</button></form>
+    <form method="post" action="/trigger/cold_email"><button type="submit" class="btn-secondary btn-sm"><i class="fa-solid fa-envelope"></i> Cold Email</button></form>
+    <form method="post" action="/trigger/enrichment"><button type="submit" class="btn-secondary btn-sm"><i class="fa-solid fa-wand-magic-sparkles"></i> Enrichment</button></form>
+    <form method="post" action="/trigger/retargeting"><button type="submit" class="btn-secondary btn-sm"><i class="fa-solid fa-bullseye"></i> Retargeting</button></form>
   </div>
-</section>
+</div>
 {% endblock %}

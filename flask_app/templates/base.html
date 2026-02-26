@@ -1,47 +1,498 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Marketing Automation{% endblock %}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; }
-    .badge-created { background: #3b82f6; color: #fff; }
-    .badge-promoted { background: #eab308; color: #000; }
-    .badge-voters_extracted { background: #f97316; color: #fff; }
-    .badge-followup_sent { background: #22c55e; color: #fff; }
-    .badge-enriched { background: #14b8a6; color: #fff; }
-    .badge-completed { background: #10b981; color: #fff; }
-    .badge-failed { background: #ef4444; color: #fff; }
-    .badge-success { background: #22c55e; color: #fff; }
-    .badge-pending { background: #6b7280; color: #fff; }
-    .badge-skipped { background: #9ca3af; color: #fff; }
-    .badge-published { background: #10b981; color: #fff; }
-    nav ul { list-style: none; display: flex; gap: 1rem; padding: 0; }
-    .flash-success { color: #166534; background: #dcfce7; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
-    .flash-error { color: #991b1b; background: #fee2e2; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
-    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-    .stat-card { text-align: center; padding: 1rem; border: 1px solid var(--pico-muted-border-color); border-radius: 8px; }
-    .stat-card strong { display: block; font-size: 1.8rem; }
+    /* ============================================
+       suplAi Marketing Automation — Dashboard CSS
+       Based on perfectStore.app design system
+       ============================================ */
+
+    :root {
+      --black: #000000;
+      --black-soft: #0a0a0a;
+      --black-card: #111111;
+      --orange: #ff6600;
+      --orange-light: #ff8533;
+      --orange-dark: #cc5200;
+      --green: #22c55e;
+      --purple: #8b5cf6;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --white: #ffffff;
+      --gray-50: #fafafa;
+      --gray-100: #f8fafc;
+      --gray-200: #e2e8f0;
+      --gray-300: #cbd5e1;
+      --gray-400: #94a3b8;
+      --gray-500: #64748b;
+      --gray-600: #475569;
+      --gray-700: #334155;
+      --gray-800: #1e293b;
+      --gray-900: #0f172a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--gray-50);
+      color: var(--gray-900);
+      -webkit-text-size-adjust: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---- NAV ---- */
+    .ps-nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+      background: rgba(255,255,255,0.95);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    .ps-nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ps-logo {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--black);
+      text-decoration: none;
+      letter-spacing: -0.5px;
+    }
+    .ps-logo span { color: var(--orange); }
+    .ps-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .ps-nav-links a {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-600);
+      text-decoration: none;
+      transition: color 0.2s;
+      padding: 4px 0;
+    }
+    .ps-nav-links a:hover { color: var(--black); }
+    .ps-nav-links a.active { color: var(--orange); font-weight: 600; }
+
+    /* Mobile nav toggle */
+    .ps-mobile-toggle {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px;
+      font-size: 20px;
+      color: var(--gray-700);
+    }
+    @media (max-width: 900px) {
+      .ps-nav-links { display: none; }
+      .ps-nav-links.open {
+        display: flex;
+        flex-direction: column;
+        position: absolute;
+        top: 64px; left: 0; right: 0;
+        background: var(--white);
+        border-bottom: 1px solid var(--gray-200);
+        padding: 16px 24px;
+        gap: 12px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      }
+      .ps-mobile-toggle { display: block; }
+    }
+
+    /* ---- LAYOUT ---- */
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    main.container {
+      margin-top: 88px;
+      margin-bottom: 48px;
+      flex: 1;
+    }
+
+    /* ---- TYPOGRAPHY ---- */
+    .page-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 24px;
+      color: var(--black);
+    }
+    .page-title small {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--gray-500);
+      letter-spacing: 0;
+    }
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: var(--black);
+    }
+    .text-muted { color: var(--gray-500); }
+    .text-sm { font-size: 14px; }
+
+    /* ---- CARDS ---- */
+    .card {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid var(--gray-200);
+      transition: all 0.3s;
+    }
+    .card:hover {
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      border-color: var(--gray-300);
+    }
+    .card-section {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 28px;
+      border: 1px solid var(--gray-200);
+      margin-bottom: 24px;
+    }
+
+    /* ---- STAT GRID ---- */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid var(--gray-200);
+      transition: all 0.3s;
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      border-color: var(--orange);
+    }
+    .stat-card .stat-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      font-size: 16px;
+    }
+    .stat-icon-orange { background: rgba(255,102,0,0.1); color: var(--orange); }
+    .stat-icon-green { background: rgba(34,197,94,0.1); color: var(--green); }
+    .stat-icon-purple { background: rgba(139,92,246,0.1); color: var(--purple); }
+    .stat-icon-blue { background: rgba(59,130,246,0.1); color: var(--blue); }
+    .stat-icon-red { background: rgba(239,68,68,0.1); color: var(--red); }
+    .stat-card .stat-number {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      color: var(--black);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card .stat-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-500);
+    }
+
+    /* ---- TABLES ---- */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--gray-200);
+      background: var(--white);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    thead {
+      background: var(--gray-900);
+    }
+    thead th {
+      color: var(--white);
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 12px 16px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--gray-100);
+      color: var(--gray-700);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--gray-50); }
+
+    /* ---- BADGES ---- */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .badge-created { background: rgba(59,130,246,0.1); color: var(--blue); }
+    .badge-promoted { background: rgba(234,179,8,0.1); color: #b45309; }
+    .badge-voters_extracted { background: rgba(255,102,0,0.1); color: var(--orange); }
+    .badge-followup_sent { background: rgba(34,197,94,0.1); color: var(--green); }
+    .badge-enriched { background: rgba(20,184,166,0.1); color: #0d9488; }
+    .badge-completed { background: rgba(16,185,129,0.1); color: #059669; }
+    .badge-failed { background: rgba(239,68,68,0.1); color: var(--red); }
+    .badge-success { background: rgba(34,197,94,0.1); color: var(--green); }
+    .badge-pending { background: rgba(107,114,128,0.1); color: var(--gray-600); }
+    .badge-skipped { background: rgba(156,163,175,0.1); color: var(--gray-500); }
+    .badge-published { background: rgba(16,185,129,0.1); color: #059669; }
+
+    /* ---- BUTTONS ---- */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--orange);
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.25s;
+    }
+    .btn-primary:hover {
+      background: var(--orange-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(255,102,0,0.3);
+    }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: transparent;
+      color: var(--black);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 2px solid var(--gray-300);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.25s;
+    }
+    .btn-secondary:hover {
+      border-color: var(--black);
+      background: var(--black);
+      color: var(--white);
+    }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: transparent;
+      color: var(--gray-600);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--gray-200);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-ghost:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+    }
+    .btn-ghost.active {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: rgba(255,102,0,0.05);
+    }
+    .btn-sm {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    /* ---- FORMS ---- */
+    .form-group { margin-bottom: 20px; }
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gray-700);
+      margin-bottom: 6px;
+    }
+    .form-label small { font-weight: 400; color: var(--gray-400); }
+    .form-input,
+    .form-textarea,
+    .form-select {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 14px;
+      border: 2px solid var(--gray-200);
+      border-radius: 10px;
+      transition: border-color 0.2s;
+      outline: none;
+      font-family: 'Inter', sans-serif;
+      background: var(--white);
+      color: var(--gray-900);
+    }
+    .form-input:focus,
+    .form-textarea:focus,
+    .form-select:focus { border-color: var(--orange); }
+    .form-textarea { resize: vertical; min-height: 100px; }
+
+    /* ---- FLASH MESSAGES ---- */
+    .flash-success {
+      color: #166534;
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.2);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .flash-error {
+      color: #991b1b;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.2);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* ---- PAGINATION ---- */
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 20px;
+      font-size: 14px;
+      color: var(--gray-500);
+    }
+    .pagination a {
+      color: var(--orange);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .pagination a:hover { color: var(--orange-dark); }
+
+    /* ---- EMPTY STATE ---- */
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--gray-400);
+    }
+    .empty-state i { font-size: 40px; margin-bottom: 16px; display: block; }
+    .empty-state p { font-size: 15px; margin-bottom: 16px; }
+
+    /* ---- FOOTER ---- */
+    .ps-footer {
+      background: var(--gray-900);
+      color: var(--white);
+      padding: 24px;
+      margin-top: auto;
+    }
+    .ps-footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ps-footer-brand {
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .ps-footer-brand span { color: var(--orange); }
+    .ps-footer-text {
+      font-size: 13px;
+      color: var(--gray-400);
+    }
+
+    /* ---- UTILITIES ---- */
+    .flex-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .mb-0 { margin-bottom: 0; }
+    .mb-sm { margin-bottom: 12px; }
+    .mb-md { margin-bottom: 24px; }
+    .mt-md { margin-top: 24px; }
+    code {
+      font-size: 13px;
+      background: var(--gray-100);
+      padding: 2px 8px;
+      border-radius: 6px;
+      color: var(--orange-dark);
+    }
+
+    @media (max-width: 768px) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .page-title { font-size: 24px; }
+    }
   </style>
 </head>
 <body>
-  <nav class="container-fluid">
-    <ul>
-      <li><strong>Marketing Automation</strong></li>
-    </ul>
-    <ul>
-      <li><a href="/">Dashboard</a></li>
-      <li><a href="/polls">Polls</a></li>
-      <li><a href="/contacts">Contacts</a></li>
-      <li><a href="/enrichment">Enrichment</a></li>
-      <li><a href="/klenty">Klenty</a></li>
-      <li><a href="/retargeting">Retargeting</a></li>
-      <li><a href="/content">Content</a></li>
-      <li><a href="/campaigns">Campaigns</a></li>
-      <li><a href="/status">Status</a></li>
-    </ul>
+  <nav class="ps-nav">
+    <div class="ps-nav-inner">
+      <a href="/" class="ps-logo">suplAi<span>.marketing</span></a>
+      <button class="ps-mobile-toggle" onclick="document.querySelector('.ps-nav-links').classList.toggle('open')">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="ps-nav-links">
+        <a href="/" {% if request.path == '/' %}class="active"{% endif %}>Dashboard</a>
+        <a href="/polls" {% if '/polls' in request.path %}class="active"{% endif %}>Polls</a>
+        <a href="/contacts" {% if '/contacts' in request.path %}class="active"{% endif %}>Contacts</a>
+        <a href="/enrichment" {% if request.path == '/enrichment' %}class="active"{% endif %}>Enrichment</a>
+        <a href="/klenty" {% if request.path == '/klenty' %}class="active"{% endif %}>Klenty</a>
+        <a href="/retargeting" {% if request.path == '/retargeting' %}class="active"{% endif %}>Retargeting</a>
+        <a href="/content" {% if '/content' in request.path %}class="active"{% endif %}>Content</a>
+        <a href="/campaigns" {% if request.path == '/campaigns' %}class="active"{% endif %}>Campaigns</a>
+        <a href="/status" {% if request.path == '/status' %}class="active"{% endif %}>Status</a>
+      </div>
+    </div>
   </nav>
 
   <main class="container">
@@ -54,8 +505,11 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="container">
-    <small>LinkedIn Marketing Automation &mdash; MVP Dashboard</small>
+  <footer class="ps-footer">
+    <div class="ps-footer-inner">
+      <div class="ps-footer-brand">suplAi<span>.marketing</span></div>
+      <div class="ps-footer-text">LinkedIn Marketing Automation &mdash; MVP Dashboard</div>
+    </div>
   </footer>
 </body>
 </html>
